@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraFace Studio — Pemindai Wajah, Mekap, Aksesoris & Kacamata</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 3" />
+            <path d="M11 15.5C11 11.9 14.1 9 18 9C21.9 9 25 11.9 25 15.5V19.2C25 23.8 21.8 27.5 18 27.5C14.2 27.5 11 23.8 11 19.2V15.5Z" stroke="currentColor" stroke-width="1.5" />
+            <circle cx="14.8" cy="16.8" r="1.1" fill="currentColor" />
+            <circle cx="21.2" cy="16.8" r="1.1" fill="currentColor" />
+            <path d="M15.3 21.4C16.2 22.3 19.8 22.3 20.7 21.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">AuraFace Studio</span>
+          <span class="brand-sub">AI Face Scanner · Mekap · Aksesoris · Kacamata</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="privacy-pill" title="Semua pemrosesan kamera & foto berjalan 100% lokal di browser Anda">
+          <span class="dot-live"></span> Privasi Lokal · 100% di Browser
+        </span>
+        <button id="btnResetAll" class="btn btn-ghost btn-sm" type="button" hidden>
+          Scan Ulang
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="studio-grid">
+      <!-- LEFT: Scanner Stage -->
+      <section class="scanner-panel card">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">01 · Pemindaian Wajah</p>
+            <h1>Pindai Proporsi &amp; Tone Wajah</h1>
+          </div>
+          <div class="mode-switch" role="tablist" aria-label="Mode input wajah">
+            <button id="tabCamera" class="mode-btn active" type="button" role="tab" aria-selected="true">
+              Kamera Langsung
+            </button>
+            <button id="tabUpload" class="mode-btn" type="button" role="tab" aria-selected="false">
+              Upload Foto
+            </button>
+          </div>
+        </div>
+
+        <!-- Camera / Image Viewport -->
+        <div class="viewport-wrap" id="viewportWrap">
+          <video id="videoEl" autoplay playsinline muted hidden></video>
+          <img id="uploadedImg" alt="Foto wajah yang diunggah" hidden />
+          <canvas id="overlayCanvas"></canvas>
+          <canvas id="captureCanvas" hidden></canvas>
+
+          <!-- Empty / Idle State -->
+          <div class="viewport-placeholder" id="viewportPlaceholder">
+            <div class="placeholder-reticle">
+              <svg viewBox="0 0 120 140" fill="none" aria-hidden="true">
+                <path d="M26 42C26 22 41 10 60 10C79 10 94 22 94 42V72C94 102 78 128 60 128C42 128 26 102 26 72V42Z" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" />
+                <path d="M12 28V14H26M94 14H108V28M12 112V126H26M94 126H108V112" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <h3>Siap Memindai Wajah Anda</h3>
+            <p>
+              Hadapkan wajah ke kamera dengan pencahayaan merata, lepas kacamata sementara saat memindai, atau unggah foto selfie yang jelas.
+            </p>
+            <div class="placeholder-cta">
+              <button id="btnStartCamera" class="btn btn-primary" type="button">
+                Aktifkan Kamera &amp; Pindai
+              </button>
+              <label class="btn btn-outline file-label" for="fileInput">
+                Pilih Foto dari Perangkat
+              </label>
+              <input id="fileInput" type="file" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <!-- Dropzone overlay when Upload tab active & empty -->
+          <div class="upload-dropzone" id="uploadDropzone" hidden>
+            <div class="dropzone-inner">
+              <div class="drop-icon">↑</div>
+              <h3>Seret Foto Selfie ke Sini</h3>
+              <p>Atau klik tombol di bawah untuk memilih foto (JPG, PNG, WebP). Pastikan wajah menghadap depan.</p>
+              <label class="btn btn-primary file-label" for="fileInput">
+                Pilih Foto Wajah
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Scanning HUD -->
+          <div class="hud-top" id="hudTop" hidden>
+            <span class="hud-badge" id="engineStatusBadge">Memuat Model Wajah…</span>
+            <span class="hud-badge hud-light" id="lightingBadge">Cahaya: —</span>
+          </div>
+
+          <div class="scan-beam" id="scanBeam" hidden></div>
+
+          <div class="hud-bottom" id="hudBottom" hidden>
+            <div class="face-guide-pill" id="faceGuideText">
+              Posisikan wajah di tengah bingkai
+            </div>
+          </div>
+        </div>
+
+        <!-- Scanner Controls -->
+        <div class="scanner-controls" id="scannerControls">
+          <div class="control-row">
+            <button id="btnScanNow" class="btn btn-primary" type="button" disabled>
+              <span class="btn-icon">◎</span> Mulai Scan &amp; Analisis
+            </button>
+            <button id="btnCountdownScan" class="btn btn-outline" type="button" disabled>
+              Timer 3 Detik
+            </button>
+            <button id="btnMirror" class="btn btn-ghost btn-sm" type="button" title="Balik tampilan cermin kamera">
+              Cermin: Aktif
+            </button>
+            <button id="btnToggleMesh" class="btn btn-ghost btn-sm" type="button">
+              Mesh Wajah: Aktif
+            </button>
+          </div>
+          <div class="scan-progress" id="scanProgressWrap" hidden>
+            <div class="progress-track">
+              <div class="progress-fill" id="scanProgressBar"></div>
+            </div>
+            <span class="progress-label" id="scanProgressLabel">Mengukur landmark wajah…</span>
+          </div>
+          <p class="helper-note" id="cameraErrorBox" hidden></p>
+        </div>
+
+        <!-- Virtual Try-On Dock (visible after scan) -->
+        <div class="tryon-dock" id="tryonDock" hidden>
+          <div class="tryon-header">
+            <div>
+              <span class="eyebrow">Virtual Try-On Langsung</span>
+              <h3>Coba Kacamata &amp; Mekap di Wajah Anda</h3>
+            </div>
+            <button id="btnClearTryon" class="btn btn-ghost btn-sm" type="button">Reset Efek</button>
+          </div>
+
+          <div class="tryon-groups">
+            <div class="tryon-group">
+              <span class="tryon-label">Frame Kacamata:</span>
+              <div class="chip-row" id="tryonGlassesChips">
+                <button class="chip active" data-frame="none" type="button">Tanpa</button>
+                <button class="chip" data-frame="cateye" type="button">Cat-Eye</button>
+                <button class="chip" data-frame="round" type="button">Round</button>
+                <button class="chip" data-frame="rectangular" type="button">Kotak</button>
+                <button class="chip" data-frame="browline" type="button">Browline</button>
+                <button class="chip" data-frame="aviator" type="button">Aviator</button>
+              </div>
+            </div>
+
+            <div class="tryon-group">
+              <span class="tryon-label">Warna Bibir:</span>
+              <div class="swatch-row" id="tryonLipSwatches">
+                <button class="swatch-btn active" data-lip="none" title="Asli" type="button">✕</button>
+              </div>
+            </div>
+
+            <div class="tryon-group">
+              <span class="tryon-label">Blush Pipi:</span>
+              <div class="swatch-row" id="tryonBlushSwatches">
+                <button class="swatch-btn active" data-blush="none" title="Asli" type="button">✕</button>
+              </div>
+            </div>
+
+            <div class="tryon-group">
+              <span class="tryon-label">Panduan Peta:</span>
+              <div class="chip-row">
+                <button id="btnToggleContourGuide" class="chip" type="button">Peta Kontur &amp; Highlight</button>
+                <button id="btnToggleMeshResult" class="chip" type="button">Garis Proporsi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Analysis & Recommendations -->
+      <section class="results-panel">
+        <!-- Pre-scan onboarding card -->
+        <div class="card empty-results" id="emptyResultsCard">
+          <p class="eyebrow">02 · Hasil Analisis Personal</p>
+          <h2>Menunggu Pemindaian Wajah</h2>
+          <p class="muted">
+            Setelah Anda melakukan scan lewat kamera atau mengunggah foto, sistem akan menganalisis 468+ titik anatomi wajah dan sampling warna kulit secara real-time untuk menghasilkan:
+          </p>
+          <div class="preview-pillars">
+            <div class="pillar-item">
+              <span class="pillar-num">01</span>
+              <div>
+                <strong>Profil Bentuk Wajah &amp; Kulit</strong>
+                <p>Deteksi bentuk wajah (Oval, Bulat, Kotak, Hati, Berlian, Panjang), skin tone, undertone, dan rasio mata.</p>
+              </div>
+            </div>
+            <div class="pillar-item">
+              <span class="pillar-num">02</span>
+              <div>
+                <strong>Rekomendasi Mekap Presisi</strong>
+                <p>Shade foundation, letak kontur &amp; blush sesuai struktur tulang pipi, gaya eyeliner, alis, dan palet lipstik.</p>
+              </div>
+            </div>
+            <div class="pillar-item">
+              <span class="pillar-num">03</span>
+              <div>
+                <strong>Aksesoris &amp; Tone Logam</strong>
+                <p>Bentuk anting penyeimbang rahang, panjang kalung ideal, pilihan logam (Gold/Silver/Rose Gold), dan framing rambut/hijab.</p>
+              </div>
+            </div>
+            <div class="pillar-item">
+              <span class="pillar-num">04</span>
+              <div>
+                <strong>Cek Kebutuhan &amp; Frame Kacamata</strong>
+                <p>Skrining cepat apakah Anda membutuhkan kacamata (minus/silinder/anti-radiasi) + model frame paling proporsional.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="tips-banner">
+            <strong>Tips Akurasi Terbaik:</strong> Gunakan cahaya depan yang lembut (menghadap jendela/lampu), tahan ekspresi netral, dan usahakan rambut tidak menutupi garis rahang atau dahi.
+          </div>
+        </div>
+
+        <!-- Results Dashboard (hidden until scan finishes) -->
+        <div id="resultsDashboard" hidden>
+          <!-- Summary Hero Card -->
+          <div class="card summary-hero">
+            <div class="summary-top">
+              <div>
+                <p class="eyebrow">Profil Biometrik Gaya Anda</p>
+                <h2 id="resFaceShapeTitle">—</h2>
+                <p id="resFaceSummary" class="muted"></p>
+              </div>
+              <div class="tone-badge-card" id="resToneCard">
+                <div class="skin-orb" id="resSkinOrb"></div>
+                <div>
+                  <span class="tone-label">Skin &amp; Undertone</span>
+                  <strong id="resSkinLabel">—</strong>
+                  <span class="tone-sub" id="resContrastLabel">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="metrics-strip" id="resMetricsStrip"></div>
+          </div>
+
+          <!-- Category Tabs -->
+          <div class="result-tabs" role="tablist" aria-label="Kategori rekomendasi">
+            <button class="rtab active" data-tab="makeup" type="button" role="tab" aria-selected="true">
+              Mekap yang Pas
+            </button>
+            <button class="rtab" data-tab="accessories" type="button" role="tab" aria-selected="false">
+              Aksesoris Tepat
+            </button>
+            <button class="rtab" data-tab="glasses" type="button" role="tab" aria-selected="false">
+              Kebutuhan &amp; Frame Kacamata
+            </button>
+          </div>
+
+          <!-- Tab 1: Makeup -->
+          <div class="tab-panel active" id="panel-makeup">
+            <div class="cards-stack">
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Base &amp; Kompleksi</span>
+                  <h3 id="mkBaseTitle">—</h3>
+                </div>
+                <p id="mkBaseDesc" class="rec-body"></p>
+                <div class="swatch-palette" id="mkFoundationSwatches"></div>
+              </article>
+
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Blush, Kontur &amp; Highlight</span>
+                  <h3 id="mkSculptTitle">—</h3>
+                </div>
+                <div class="two-col-detail">
+                  <div>
+                    <h4>Teknik Blush</h4>
+                    <p id="mkBlushPlacement"></p>
+                    <div class="swatch-palette" id="mkBlushPalette"></div>
+                  </div>
+                  <div>
+                    <h4>Zona Kontur &amp; Highlight</h4>
+                    <p id="mkContourDesc"></p>
+                    <p id="mkHighlightDesc" class="sub-detail"></p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Mata &amp; Alis</span>
+                  <h3 id="mkEyeTitle">—</h3>
+                </div>
+                <div class="two-col-detail">
+                  <div>
+                    <h4>Riasan Mata</h4>
+                    <p id="mkEyeDesc"></p>
+                  </div>
+                  <div>
+                    <h4>Bentuk Alis Ideal</h4>
+                    <p id="mkBrowDesc"></p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Palet Bibir</span>
+                  <h3 id="mkLipTitle">—</h3>
+                </div>
+                <p id="mkLipDesc" class="rec-body"></p>
+                <div class="swatch-palette" id="mkLipPalette"></div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Tab 2: Accessories -->
+          <div class="tab-panel" id="panel-accessories" hidden>
+            <div class="cards-stack">
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Material &amp; Warna Logam</span>
+                  <h3 id="accMetalTitle">—</h3>
+                </div>
+                <p id="accMetalDesc" class="rec-body"></p>
+                <div class="pill-list" id="accMetalPills"></div>
+              </article>
+
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Anting / Earrings</span>
+                  <h3 id="accEarringTitle">—</h3>
+                </div>
+                <p id="accEarringDesc" class="rec-body"></p>
+                <div class="do-dont-grid">
+                  <div class="do-box">
+                    <strong>Cocok Dipakai</strong>
+                    <ul id="accEarringDo"></ul>
+                  </div>
+                  <div class="dont-box">
+                    <strong>Sebaiknya Hindari</strong>
+                    <ul id="accEarringDont"></ul>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Kalung, Kerah &amp; Framing Rambut/Hijab</span>
+                  <h3 id="accNeckTitle">—</h3>
+                </div>
+                <div class="two-col-detail">
+                  <div>
+                    <h4>Kalung &amp; Garis Leher</h4>
+                    <p id="accNeckDesc"></p>
+                  </div>
+                  <div>
+                    <h4>Framing Rambut / Hijab</h4>
+                    <p id="accHairDesc"></p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Tab 3: Glasses & Vision Need -->
+          <div class="tab-panel" id="panel-glasses" hidden>
+            <div class="cards-stack">
+              <!-- Part A: Vision / Needs Assessment -->
+              <article class="card rec-card vision-check-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Cek Kebutuhan Kacamata</span>
+                  <h3>Apakah Anda Membutuhkan Kacamata?</h3>
+                </div>
+                <p class="muted small-note">
+                  Kamera tidak dapat mengukur minus/silinder secara medis. Jawab tes singkat &amp; cek visual mini di bawah ini (digabung dengan observasi area mata dari hasil scan) untuk mengetahui apakah Anda disarankan memakai kacamata.
+                </p>
+
+                <!-- Mini Vision Screening Interactive -->
+                <div class="vision-screening">
+                  <div class="vision-box">
+                    <div class="snellen-card">
+                      <span class="snellen-label">Uji Ketajaman Mini (Jarak ±50 cm dari layar)</span>
+                      <div class="snellen-lines" aria-label="Contoh huruf ukuran kecil">
+                        <span class="snellen-big">E F P</span>
+                        <span class="snellen-med">T O Z L P E D</span>
+                        <span class="snellen-small">P E C F D · 8 3 6 9</span>
+                      </div>
+                    </div>
+
+                    <div class="astig-card">
+                      <span class="snellen-label">Uji Garis Silinder (Astigmatisme)</span>
+                      <svg class="astig-dial" viewBox="0 0 120 120" aria-label="Diagram garis radial untuk cek silinder">
+                        <circle cx="60" cy="60" r="4" fill="currentColor" />
+                        <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                          <line x1="60" y1="10" x2="60" y2="48" />
+                          <line x1="60" y1="72" x2="60" y2="110" />
+                          <line x1="10" y1="60" x2="48" y2="60" />
+                          <line x1="72" y1="60" x2="110" y2="60" />
+                          <line x1="25" y1="25" x2="51" y2="51" />
+                          <line x1="69" y1="69" x2="95" y2="95" />
+                          <line x1="95" y1="25" x2="69" y2="51" />
+                          <line x1="51" y1="69" x2="25" y2="95" />
+                          <line x1="41" y1="14" x2="55" y2="49" />
+                          <line x1="65" y1="71" x2="79" y2="106" />
+                          <line x1="79" y1="14" x2="65" y2="49" />
+                          <line x1="55" y1="71" x2="41" y2="106" />
+                        </g>
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div class="vision-questions">
+                    <label class="q-item">
+                      <span>1. Saat membaca baris huruf paling kecil di atas, apakah tampak buram atau harus menyipitkan mata?</span>
+                      <select id="qBlur">
+                        <option value="0">Jelas &amp; tajam tanpa menyipit</option>
+                        <option value="1">Agak buram / perlu fokus ekstra</option>
+                        <option value="2">Buram / berbayang cukup jelas</option>
+                      </select>
+                    </label>
+                    <label class="q-item">
+                      <span>2. Pada diagram garis radial (silinder), apakah ada arah garis yang terlihat jauh lebih pudar/abu-abu dibanding garis lain?</span>
+                      <select id="qAstig">
+                        <option value="0">Semua garis sama hitam &amp; tegas</option>
+                        <option value="1">Ada sebagian garis terasa agak pudar/kabur</option>
+                        <option value="2">Perbedaan ketebalan/kabur sangat terlihat</option>
+                      </select>
+                    </label>
+                    <label class="q-item">
+                      <span>3. Berapa lama Anda menatap layar HP/laptop setiap hari?</span>
+                      <select id="qScreen">
+                        <option value="0">Kurang dari 3 jam/hari</option>
+                        <option value="1">3 – 6 jam/hari</option>
+                        <option value="2">Lebih dari 6 jam/hari</option>
+                      </select>
+                    </label>
+                    <label class="q-item">
+                      <span>4. Apakah sering mengalami mata cepat lelah, berair, atau pusing setelah membaca/menyetir malam?</span>
+                      <select id="qSymptom">
+                        <option value="0">Tidak pernah</option>
+                        <option value="1">Kadang-kadang</option>
+                        <option value="2">Sering terjadi</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="vision-verdict" id="visionVerdictBox">
+                    <span class="verdict-badge" id="visionVerdictBadge">Hasil Evaluasi</span>
+                    <h4 id="visionVerdictTitle">—</h4>
+                    <p id="visionVerdictDesc"></p>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Part B: Frame Recommendation -->
+              <article class="card rec-card">
+                <div class="rec-head">
+                  <span class="rec-tag">Desain Frame Kacamata</span>
+                  <h3 id="glFrameTitle">—</h3>
+                </div>
+                <p id="glFrameDesc" class="rec-body"></p>
+
+                <div class="frame-cards-grid" id="glFrameCards"></div>
+
+                <div class="two-col-detail" style="margin-top: 1rem;">
+                  <div>
+                    <h4>Ukuran Bridge &amp; Lebar Frame</h4>
+                    <p id="glFitDesc"></p>
+                  </div>
+                  <div>
+                    <h4>Warna Frame Terbaik</h4>
+                    <p id="glColorDesc"></p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Action Footer -->
+          <div class="results-footer">
+            <button id="btnPrintSummary" class="btn btn-outline" type="button">
+              Cetak / Simpan PDF Ringkasan
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
